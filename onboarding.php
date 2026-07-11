@@ -11,7 +11,7 @@
     <img src="./assets/images/rafiki.png" alt="">
 </div>
 <div class="half right">
-    <h1>Library-N</h1>
+    <h1>BookVault</h1>
     <p>Library Manajemen</p><br>
     <a href="./auth/login.php" type="button">Explore</a>
 </div>
