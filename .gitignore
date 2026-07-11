@@ -1,0 +1,12 @@
+# Modern app files (not part of legacy PHP)
+client/
+server/
+node_modules/
+dist/
+build/
+.env
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
