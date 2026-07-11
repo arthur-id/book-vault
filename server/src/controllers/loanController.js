@@ -1,25 +1,28 @@
-import pool from '../config/database.js';
+import supabase from '../config/supabase.js';
 
 export const getAll = async (req, res) => {
   try {
     const { status } = req.query;
-    let query = `
-      SELECT l.*, m.name AS member_name, b.title AS book_title
-      FROM loans l
-      JOIN members m ON l.member_id = m.id
-      JOIN books b ON l.book_id = b.book_id
-      WHERE 1=1
-    `;
-    const params = [];
+    let query = supabase
+      .from('loans')
+      .select('*, members!inner(name), books!inner(title)');
 
     if (status) {
-      query += ' AND l.status = ?';
-      params.push(status);
+      query = query.eq('status', status);
     }
 
-    query += ' ORDER BY l.loan_date DESC';
-    const [rows] = await pool.query(query, params);
-    res.json({ loans: rows });
+    const { data: loans, error } = await query.order('loan_date', { ascending: false });
+    if (error) throw error;
+
+    const mapped = loans.map(l => ({
+      ...l,
+      member_name: l.members?.name,
+      book_title: l.books?.title,
+      members: undefined,
+      books: undefined,
+    }));
+
+    res.json({ loans: mapped });
   } catch (error) {
     console.error('Get loans error:', error);
     res.status(500).json({ message: 'Gagal mengambil data peminjaman.' });
@@ -28,15 +31,23 @@ export const getAll = async (req, res) => {
 
 export const getHistory = async (req, res) => {
   try {
-    const [rows] = await pool.query(`
-      SELECT l.*, m.name AS member_name, b.title AS book_title
-      FROM loans l
-      JOIN members m ON l.member_id = m.id
-      JOIN books b ON l.book_id = b.book_id
-      WHERE l.status IN ('returned', 'late')
-      ORDER BY l.return_date DESC
-    `);
-    res.json({ history: rows });
+    const { data: loans, error } = await supabase
+      .from('loans')
+      .select('*, members!inner(name), books!inner(title)')
+      .in('status', ['returned', 'late'])
+      .order('return_date', { ascending: false });
+
+    if (error) throw error;
+
+    const mapped = loans.map(l => ({
+      ...l,
+      member_name: l.members?.name,
+      book_title: l.books?.title,
+      members: undefined,
+      books: undefined,
+    }));
+
+    res.json({ history: mapped });
   } catch (error) {
     console.error('Get history error:', error);
     res.status(500).json({ message: 'Gagal mengambil riwayat peminjaman.' });
@@ -51,27 +62,45 @@ export const create = async (req, res) => {
       return res.status(400).json({ message: 'Semua field harus diisi.' });
     }
 
-    const [book] = await pool.query('SELECT available_copies FROM books WHERE book_id = ?', [book_id]);
-    if (book.length === 0) {
+    const { data: book, error: bookError } = await supabase
+      .from('books')
+      .select('book_id, available_copies')
+      .eq('book_id', book_id)
+      .single();
+
+    if (!book) {
       return res.status(404).json({ message: 'Buku tidak ditemukan.' });
     }
-    if (book[0].available_copies < 1) {
+    if (book.available_copies < 1) {
       return res.status(400).json({ message: 'Stok buku tidak tersedia.' });
     }
 
-    const [member] = await pool.query('SELECT id FROM members WHERE id = ?', [member_id]);
-    if (member.length === 0) {
+    const { data: member } = await supabase
+      .from('members')
+      .select('id')
+      .eq('id', member_id)
+      .maybeSingle();
+
+    if (!member) {
       return res.status(404).json({ message: 'Anggota tidak ditemukan.' });
     }
 
-    await pool.query('UPDATE books SET available_copies = available_copies - 1 WHERE book_id = ?', [book_id]);
+    const { error: updateError } = await supabase
+      .from('books')
+      .update({ available_copies: book.available_copies - 1 })
+      .eq('book_id', book_id);
 
-    const [result] = await pool.query(
-      'INSERT INTO loans (member_id, book_id, loan_date, due_date, status) VALUES (?, ?, ?, ?, ?)',
-      [member_id, book_id, loan_date, due_date, 'active']
-    );
+    if (updateError) throw updateError;
 
-    res.status(201).json({ message: 'Peminjaman berhasil.', loan_id: result.insertId });
+    const { data, error } = await supabase
+      .from('loans')
+      .insert({ member_id, book_id, loan_date, due_date, status: 'active' })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    res.status(201).json({ message: 'Peminjaman berhasil.', loan_id: data.id });
   } catch (error) {
     console.error('Create loan error:', error);
     res.status(500).json({ message: 'Gagal menambahkan peminjaman.' });
@@ -82,24 +111,42 @@ export const returnBook = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const [loan] = await pool.query('SELECT * FROM loans WHERE id = ?', [id]);
-    if (loan.length === 0) {
+    const { data: loan, error: fetchError } = await supabase
+      .from('loans')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (!loan) {
       return res.status(404).json({ message: 'Peminjaman tidak ditemukan.' });
     }
-    if (loan[0].status !== 'active') {
+    if (loan.status !== 'active') {
       return res.status(400).json({ message: 'Buku sudah dikembalikan.' });
     }
 
     const returnDate = new Date();
-    const dueDate = new Date(loan[0].due_date);
+    const dueDate = new Date(loan.due_date);
     const status = returnDate > dueDate ? 'late' : 'returned';
 
-    await pool.query(
-      'UPDATE loans SET status = ?, return_date = ? WHERE id = ?',
-      [status, returnDate, id]
-    );
+    const { error: updateLoan } = await supabase
+      .from('loans')
+      .update({ status, return_date: returnDate.toISOString().split('T')[0] })
+      .eq('id', id);
 
-    await pool.query('UPDATE books SET available_copies = available_copies + 1 WHERE book_id = ?', [loan[0].book_id]);
+    if (updateLoan) throw updateLoan;
+
+    const { data: book } = await supabase
+      .from('books')
+      .select('available_copies')
+      .eq('book_id', loan.book_id)
+      .single();
+
+    const { error: updateBook } = await supabase
+      .from('books')
+      .update({ available_copies: book.available_copies + 1 })
+      .eq('book_id', loan.book_id);
+
+    if (updateBook) throw updateBook;
 
     res.json({ message: 'Buku berhasil dikembalikan.', status });
   } catch (error) {
@@ -110,16 +157,36 @@ export const returnBook = async (req, res) => {
 
 export const remove = async (req, res) => {
   try {
-    const [loan] = await pool.query('SELECT * FROM loans WHERE id = ?', [req.params.id]);
-    if (loan.length === 0) {
+    const { data: loan, error: fetchError } = await supabase
+      .from('loans')
+      .select('*')
+      .eq('id', req.params.id)
+      .single();
+
+    if (!loan) {
       return res.status(404).json({ message: 'Peminjaman tidak ditemukan.' });
     }
 
-    if (loan[0].status === 'active') {
-      await pool.query('UPDATE books SET available_copies = available_copies + 1 WHERE book_id = ?', [loan[0].book_id]);
+    if (loan.status === 'active') {
+      const { data: book } = await supabase
+        .from('books')
+        .select('available_copies')
+        .eq('book_id', loan.book_id)
+        .single();
+
+      await supabase
+        .from('books')
+        .update({ available_copies: book.available_copies + 1 })
+        .eq('book_id', loan.book_id);
     }
 
-    await pool.query('DELETE FROM loans WHERE id = ?', [req.params.id]);
+    const { error } = await supabase
+      .from('loans')
+      .delete()
+      .eq('id', req.params.id);
+
+    if (error) throw error;
+
     res.json({ message: 'Peminjaman berhasil dihapus.' });
   } catch (error) {
     console.error('Delete loan error:', error);

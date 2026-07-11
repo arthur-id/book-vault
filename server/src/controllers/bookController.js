@@ -1,23 +1,21 @@
-import pool from '../config/database.js';
+import supabase from '../config/supabase.js';
 
 export const getAll = async (req, res) => {
   try {
     const { search, category } = req.query;
-    let query = 'SELECT * FROM books WHERE 1=1';
-    const params = [];
+    let query = supabase.from('books').select('*');
 
     if (search) {
-      query += ' AND title LIKE ?';
-      params.push(`%${search}%`);
+      query = query.ilike('title', `%${search}%`);
     }
     if (category && category !== 'All Category') {
-      query += ' AND category = ?';
-      params.push(category);
+      query = query.eq('category', category);
     }
 
-    query += ' ORDER BY book_id DESC';
-    const [rows] = await pool.query(query, params);
-    res.json({ books: rows });
+    const { data: books, error } = await query.order('book_id', { ascending: false });
+    if (error) throw error;
+
+    res.json({ books });
   } catch (error) {
     console.error('Get books error:', error);
     res.status(500).json({ message: 'Gagal mengambil data buku.' });
@@ -26,11 +24,17 @@ export const getAll = async (req, res) => {
 
 export const getById = async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT * FROM books WHERE book_id = ?', [req.params.id]);
-    if (rows.length === 0) {
+    const { data: book, error } = await supabase
+      .from('books')
+      .select('*')
+      .eq('book_id', req.params.id)
+      .single();
+
+    if (!book) {
       return res.status(404).json({ message: 'Buku tidak ditemukan.' });
     }
-    res.json({ book: rows[0] });
+
+    res.json({ book });
   } catch (error) {
     console.error('Get book error:', error);
     res.status(500).json({ message: 'Gagal mengambil data buku.' });
@@ -46,12 +50,23 @@ export const create = async (req, res) => {
     }
 
     const available_copies = total_copies || 1;
-    const [result] = await pool.query(
-      'INSERT INTO books (title, author, category, isbn, published_year, total_copies, available_copies) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [title, author, category, isbn || null, published_year || null, available_copies, available_copies]
-    );
+    const { data, error } = await supabase
+      .from('books')
+      .insert({
+        title,
+        author,
+        category,
+        isbn: isbn || null,
+        published_year: published_year || null,
+        total_copies: available_copies,
+        available_copies,
+      })
+      .select()
+      .single();
 
-    res.status(201).json({ message: 'Buku berhasil ditambahkan.', book_id: result.insertId });
+    if (error) throw error;
+
+    res.status(201).json({ message: 'Buku berhasil ditambahkan.', book_id: data.book_id });
   } catch (error) {
     console.error('Create book error:', error);
     res.status(500).json({ message: 'Gagal menambahkan buku.' });
@@ -61,25 +76,32 @@ export const create = async (req, res) => {
 export const update = async (req, res) => {
   try {
     const { title, author, category, isbn, published_year, total_copies, available_copies } = req.body;
+    const { id } = req.params;
 
-    const [existing] = await pool.query('SELECT * FROM books WHERE book_id = ?', [req.params.id]);
-    if (existing.length === 0) {
+    const { data: existing, error: fetchError } = await supabase
+      .from('books')
+      .select('*')
+      .eq('book_id', id)
+      .single();
+
+    if (!existing) {
       return res.status(404).json({ message: 'Buku tidak ditemukan.' });
     }
 
-    await pool.query(
-      'UPDATE books SET title = ?, author = ?, category = ?, isbn = ?, published_year = ?, total_copies = ?, available_copies = ? WHERE book_id = ?',
-      [
-        title || existing[0].title,
-        author || existing[0].author,
-        category || existing[0].category,
-        isbn !== undefined ? isbn : existing[0].isbn,
-        published_year !== undefined ? published_year : existing[0].published_year,
-        total_copies || existing[0].total_copies,
-        available_copies !== undefined ? available_copies : existing[0].available_copies,
-        req.params.id,
-      ]
-    );
+    const { error } = await supabase
+      .from('books')
+      .update({
+        title: title || existing.title,
+        author: author || existing.author,
+        category: category || existing.category,
+        isbn: isbn !== undefined ? isbn : existing.isbn,
+        published_year: published_year !== undefined ? published_year : existing.published_year,
+        total_copies: total_copies || existing.total_copies,
+        available_copies: available_copies !== undefined ? available_copies : existing.available_copies,
+      })
+      .eq('book_id', id);
+
+    if (error) throw error;
 
     res.json({ message: 'Buku berhasil diperbarui.' });
   } catch (error) {
@@ -90,10 +112,17 @@ export const update = async (req, res) => {
 
 export const remove = async (req, res) => {
   try {
-    const [result] = await pool.query('DELETE FROM books WHERE book_id = ?', [req.params.id]);
-    if (result.affectedRows === 0) {
+    const { data, error } = await supabase
+      .from('books')
+      .delete()
+      .eq('book_id', req.params.id)
+      .select();
+
+    if (error) throw error;
+    if (data.length === 0) {
       return res.status(404).json({ message: 'Buku tidak ditemukan.' });
     }
+
     res.json({ message: 'Buku berhasil dihapus.' });
   } catch (error) {
     console.error('Delete book error:', error);

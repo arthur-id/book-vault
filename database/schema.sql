@@ -1,59 +1,49 @@
--- Database: libraryadmin
--- Schema redesigned & normalized
+-- BookVault Database Schema (PostgreSQL for Supabase)
+-- Run this in Supabase SQL Editor pertama kali
 
-DROP DATABASE IF EXISTS libraryadmin;
-CREATE DATABASE libraryadmin CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE libraryadmin;
-
-CREATE TABLE users (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  username VARCHAR(50) NOT NULL UNIQUE,
-  email VARCHAR(100) NOT NULL UNIQUE,
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  username VARCHAR(50) UNIQUE NOT NULL,
+  email VARCHAR(100) UNIQUE NOT NULL,
   password VARCHAR(255) NOT NULL,
-  role ENUM('admin', 'user') DEFAULT 'user',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+  role VARCHAR(20) DEFAULT 'user',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
 
-CREATE TABLE books (
-  book_id INT AUTO_INCREMENT PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS books (
+  book_id SERIAL PRIMARY KEY,
   title VARCHAR(255) NOT NULL,
   author VARCHAR(255) NOT NULL,
   category VARCHAR(100) NOT NULL,
-  isbn VARCHAR(20) DEFAULT NULL,
-  published_year YEAR DEFAULT NULL,
-  total_copies INT DEFAULT 1,
-  available_copies INT DEFAULT 1,
-  cover_url VARCHAR(500) DEFAULT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_category (category),
-  INDEX idx_title (title)
-) ENGINE=InnoDB;
+  isbn VARCHAR(20),
+  published_year INTEGER,
+  total_copies INTEGER DEFAULT 1,
+  available_copies INTEGER DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
 
-CREATE TABLE members (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(255) NOT NULL,
-  email VARCHAR(100) NOT NULL UNIQUE,
-  phone VARCHAR(20) DEFAULT NULL,
-  address TEXT DEFAULT NULL,
-  photo_url VARCHAR(500) DEFAULT NULL,
-  join_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_name (name),
-  INDEX idx_email (email)
-) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS members (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(100) UNIQUE NOT NULL,
+  phone VARCHAR(20),
+  address TEXT,
+  join_date TIMESTAMPTZ DEFAULT NOW()
+);
 
-CREATE TABLE loans (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  member_id INT NOT NULL,
-  book_id INT NOT NULL,
+CREATE TABLE IF NOT EXISTS loans (
+  id SERIAL PRIMARY KEY,
+  member_id INTEGER REFERENCES members(id) ON DELETE CASCADE,
+  book_id INTEGER REFERENCES books(book_id) ON DELETE CASCADE,
   loan_date DATE NOT NULL,
   due_date DATE NOT NULL,
-  return_date DATE DEFAULT NULL,
-  status ENUM('active', 'returned', 'late', 'lost', 'damaged') DEFAULT 'active',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE,
-  FOREIGN KEY (book_id) REFERENCES books(book_id) ON DELETE CASCADE,
-  INDEX idx_status (status),
-  INDEX idx_member (member_id),
-  INDEX idx_book (book_id),
-  INDEX idx_dates (loan_date, due_date)
-) ENGINE=InnoDB;
+  return_date DATE,
+  status VARCHAR(20) DEFAULT 'active'
+);
+
+CREATE INDEX IF NOT EXISTS idx_books_title ON books(title);
+CREATE INDEX IF NOT EXISTS idx_books_category ON books(category);
+CREATE INDEX IF NOT EXISTS idx_members_email ON members(email);
+CREATE INDEX IF NOT EXISTS idx_loans_status ON loans(status);
+CREATE INDEX IF NOT EXISTS idx_loans_member ON loans(member_id);
+CREATE INDEX IF NOT EXISTS idx_loans_book ON loans(book_id);

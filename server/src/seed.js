@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-import pool from './config/database.js';
+import supabase from './config/supabase.js';
 
 async function seed() {
   try {
@@ -7,65 +7,74 @@ async function seed() {
 
     const hashedPassword = await bcrypt.hash('admin123', 12);
 
-    // Truncate all tables (resets auto_increment)
-    await pool.query('SET FOREIGN_KEY_CHECKS = 0');
-    await pool.query('TRUNCATE TABLE loans');
-    await pool.query('TRUNCATE TABLE members');
-    await pool.query('TRUNCATE TABLE books');
-    await pool.query('TRUNCATE TABLE users');
-    await pool.query('SET FOREIGN_KEY_CHECKS = 1');
+    // Delete existing data (order matters for FK)
+    await supabase.from('loans').delete().neq('id', 0);
+    await supabase.from('members').delete().neq('id', 0);
+    await supabase.from('books').delete().neq('book_id', 0);
+    await supabase.from('users').delete().neq('id', 0);
 
-    await pool.query(
-      'INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)',
-      ['admin', 'admin@library.com', hashedPassword, 'admin']
-    );
+    await supabase.from('users').insert({
+      username: 'admin',
+      email: 'admin@library.com',
+      password: hashedPassword,
+      role: 'admin',
+    });
     console.log('✓ Admin user created (admin@library.com / admin123)');
 
-    const [bookResult] = await pool.query(
-      'INSERT INTO books (title, author, category, total_copies, available_copies) VALUES ?',
-      [[
-        ['To Kill a Mockingbird', 'Harper Lee', 'Fiction', 5, 5],
-        ['1984', 'George Orwell', 'Dystopian', 3, 3],
-        ['Pride and Prejudice', 'Jane Austen', 'Romance', 4, 4],
-        ['The Great Gatsby', 'F. Scott Fitzgerald', 'Classic', 3, 3],
-        ['The Hobbit', 'J.R.R. Tolkien', 'Adventure', 4, 4],
-        ["Harry Potter and the Sorcerer's Stone", 'J.K. Rowling', 'Fantasy', 6, 6],
-        ['The Catcher in the Rye', 'J.D. Salinger', 'Fiction', 3, 3],
-        ['Brave New World', 'Aldous Huxley', 'Dystopian', 3, 3],
-        ['The Lord of the Rings', 'J.R.R. Tolkien', 'Fantasy', 4, 4],
-        ['Animal Farm', 'George Orwell', 'Dystopian', 3, 3],
-      ]]
-    );
-    console.log(`✓ ${bookResult.affectedRows} sample books created`);
+    const books = [
+      { title: 'To Kill a Mockingbird', author: 'Harper Lee', category: 'Fiction', total_copies: 5, available_copies: 5 },
+      { title: '1984', author: 'George Orwell', category: 'Dystopian', total_copies: 3, available_copies: 3 },
+      { title: 'Pride and Prejudice', author: 'Jane Austen', category: 'Romance', total_copies: 4, available_copies: 4 },
+      { title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', category: 'Classic', total_copies: 3, available_copies: 3 },
+      { title: 'The Hobbit', author: 'J.R.R. Tolkien', category: 'Adventure', total_copies: 4, available_copies: 4 },
+      { title: "Harry Potter and the Sorcerer's Stone", author: 'J.K. Rowling', category: 'Fantasy', total_copies: 6, available_copies: 6 },
+      { title: 'The Catcher in the Rye', author: 'J.D. Salinger', category: 'Fiction', total_copies: 3, available_copies: 3 },
+      { title: 'Brave New World', author: 'Aldous Huxley', category: 'Dystopian', total_copies: 3, available_copies: 3 },
+      { title: 'The Lord of the Rings', author: 'J.R.R. Tolkien', category: 'Fantasy', total_copies: 4, available_copies: 4 },
+      { title: 'Animal Farm', author: 'George Orwell', category: 'Dystopian', total_copies: 3, available_copies: 3 },
+    ];
 
-    const [memberResult] = await pool.query(
-      'INSERT INTO members (name, email, phone, address) VALUES ?',
-      [[
-        ['John Doe', 'john@example.com', '081234567890', 'Jl. Merdeka No. 1, Jakarta'],
-        ['Jane Smith', 'jane@example.com', '081234567891', 'Jl. Sudirman No. 2, Bandung'],
-        ['Bob Johnson', 'bob@example.com', '081234567892', 'Jl. Thamrin No. 3, Surabaya'],
-        ['Alice Williams', 'alice@example.com', '081234567893', 'Jl. Gatot Subroto No. 4, Jakarta'],
-        ['Charlie Brown', 'charlie@example.com', '081234567894', 'Jl. Asia Afrika No. 5, Bandung'],
-      ]]
-    );
-    console.log(`✓ ${memberResult.affectedRows} sample members created`);
+    const { data: bookData, error: bookError } = await supabase
+      .from('books')
+      .insert(books)
+      .select();
 
-    // Now with fresh truncate, IDs are 1-5 for members, 1-10 for books
-    await pool.query(
-      'INSERT INTO loans (member_id, book_id, loan_date, due_date, status) VALUES ?',
-      [[
-        [1, 1, '2026-06-01', '2026-06-15', 'active'],
-        [2, 2, '2026-06-05', '2026-06-19', 'active'],
-        [3, 3, '2026-05-20', '2026-06-03', 'returned'],
-        [1, 4, '2026-05-15', '2026-05-29', 'returned'],
-        [2, 5, '2026-05-10', '2026-05-24', 'late'],
-        [4, 6, '2026-06-10', '2026-06-24', 'active'],
-        [5, 7, '2026-06-12', '2026-06-26', 'active'],
-        [3, 8, '2026-04-01', '2026-04-15', 'returned'],
-        [1, 9, '2026-03-15', '2026-03-29', 'returned'],
-        [4, 10, '2026-05-01', '2026-05-15', 'late'],
-      ]]
-    );
+    if (bookError) throw bookError;
+    console.log(`✓ ${bookData.length} sample books created`);
+
+    const members = [
+      { name: 'John Doe', email: 'john@example.com', phone: '081234567890', address: 'Jl. Merdeka No. 1, Jakarta' },
+      { name: 'Jane Smith', email: 'jane@example.com', phone: '081234567891', address: 'Jl. Sudirman No. 2, Bandung' },
+      { name: 'Bob Johnson', email: 'bob@example.com', phone: '081234567892', address: 'Jl. Thamrin No. 3, Surabaya' },
+      { name: 'Alice Williams', email: 'alice@example.com', phone: '081234567893', address: 'Jl. Gatot Subroto No. 4, Jakarta' },
+      { name: 'Charlie Brown', email: 'charlie@example.com', phone: '081234567894', address: 'Jl. Asia Afrika No. 5, Bandung' },
+    ];
+
+    const { data: memberData, error: memberError } = await supabase
+      .from('members')
+      .insert(members)
+      .select();
+
+    if (memberError) throw memberError;
+    console.log(`✓ ${memberData.length} sample members created`);
+
+    // bookData IDs are sequential starting from the first inserted
+    // memberData IDs are sequential starting from the first inserted
+    const loans = [
+      { member_id: memberData[0].id, book_id: bookData[0].book_id, loan_date: '2026-06-01', due_date: '2026-06-15', status: 'active' },
+      { member_id: memberData[1].id, book_id: bookData[1].book_id, loan_date: '2026-06-05', due_date: '2026-06-19', status: 'active' },
+      { member_id: memberData[2].id, book_id: bookData[2].book_id, loan_date: '2026-05-20', due_date: '2026-06-03', status: 'returned', return_date: '2026-06-02' },
+      { member_id: memberData[0].id, book_id: bookData[3].book_id, loan_date: '2026-05-15', due_date: '2026-05-29', status: 'returned', return_date: '2026-05-28' },
+      { member_id: memberData[1].id, book_id: bookData[4].book_id, loan_date: '2026-05-10', due_date: '2026-05-24', status: 'late', return_date: '2026-05-26' },
+      { member_id: memberData[3].id, book_id: bookData[5].book_id, loan_date: '2026-06-10', due_date: '2026-06-24', status: 'active' },
+      { member_id: memberData[4].id, book_id: bookData[6].book_id, loan_date: '2026-06-12', due_date: '2026-06-26', status: 'active' },
+      { member_id: memberData[2].id, book_id: bookData[7].book_id, loan_date: '2026-04-01', due_date: '2026-04-15', status: 'returned', return_date: '2026-04-14' },
+      { member_id: memberData[0].id, book_id: bookData[8].book_id, loan_date: '2026-03-15', due_date: '2026-03-29', status: 'returned', return_date: '2026-03-28' },
+      { member_id: memberData[3].id, book_id: bookData[9].book_id, loan_date: '2026-05-01', due_date: '2026-05-15', status: 'late', return_date: '2026-05-17' },
+    ];
+
+    const { error: loanError } = await supabase.from('loans').insert(loans);
+    if (loanError) throw loanError;
     console.log('✓ 10 sample loans created');
 
     console.log('\n✓ Seed database selesai!');

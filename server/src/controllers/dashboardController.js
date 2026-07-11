@@ -1,16 +1,49 @@
-import pool from '../config/database.js';
+import supabase from '../config/supabase.js';
 
 export const getStats = async (req, res) => {
   try {
-    const [[{ totalBooks }]] = await pool.query('SELECT COUNT(*) AS totalBooks FROM books');
-    const [[{ totalMembers }]] = await pool.query('SELECT COUNT(*) AS totalMembers FROM members');
-    const [[{ activeLoans }]] = await pool.query("SELECT COUNT(*) AS activeLoans FROM loans WHERE status = 'active'");
-    const [[{ lateReturns }]] = await pool.query("SELECT COUNT(*) AS lateReturns FROM loans WHERE status = 'late'");
+    const { count: totalBooks } = await supabase
+      .from('books')
+      .select('*', { count: 'exact', head: true });
 
-    const [[{ prevBooks }]] = await pool.query('SELECT COUNT(*) AS prevBooks FROM books WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)');
-    const [[{ prevMembers }]] = await pool.query('SELECT COUNT(*) AS prevMembers FROM members WHERE join_date < DATE_SUB(NOW(), INTERVAL 30 DAY)');
-    const [[{ prevLoans }]] = await pool.query("SELECT COUNT(*) AS prevLoans FROM loans WHERE status = 'active' AND loan_date < DATE_SUB(NOW(), INTERVAL 30 DAY)");
-    const [[{ prevLate }]] = await pool.query("SELECT COUNT(*) AS prevLate FROM loans WHERE status = 'late' AND loan_date < DATE_SUB(NOW(), INTERVAL 30 DAY)");
+    const { count: totalMembers } = await supabase
+      .from('members')
+      .select('*', { count: 'exact', head: true });
+
+    const { count: activeLoans } = await supabase
+      .from('loans')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'active');
+
+    const { count: lateReturns } = await supabase
+      .from('loans')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'late');
+
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const { count: prevBooks } = await supabase
+      .from('books')
+      .select('*', { count: 'exact', head: true })
+      .lt('created_at', thirtyDaysAgo.toISOString());
+
+    const { count: prevMembers } = await supabase
+      .from('members')
+      .select('*', { count: 'exact', head: true })
+      .lt('join_date', thirtyDaysAgo.toISOString());
+
+    const { count: prevLoans } = await supabase
+      .from('loans')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'active')
+      .lt('loan_date', thirtyDaysAgo.toISOString());
+
+    const { count: prevLate } = await supabase
+      .from('loans')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'late')
+      .lt('loan_date', thirtyDaysAgo.toISOString());
 
     const calcChange = (current, previous) => {
       if (previous === 0) return current > 0 ? 100 : 0;
@@ -18,14 +51,14 @@ export const getStats = async (req, res) => {
     };
 
     res.json({
-      totalBooks,
-      totalBooksChange: calcChange(totalBooks, prevBooks),
-      totalMembers,
-      totalMembersChange: calcChange(totalMembers, prevMembers),
-      activeLoans,
-      activeLoansChange: calcChange(activeLoans, prevLoans),
-      lateReturns,
-      lateReturnsChange: calcChange(lateReturns, prevLate),
+      totalBooks: totalBooks || 0,
+      totalBooksChange: calcChange(totalBooks || 0, prevBooks || 0),
+      totalMembers: totalMembers || 0,
+      totalMembersChange: calcChange(totalMembers || 0, prevMembers || 0),
+      activeLoans: activeLoans || 0,
+      activeLoansChange: calcChange(activeLoans || 0, prevLoans || 0),
+      lateReturns: lateReturns || 0,
+      lateReturnsChange: calcChange(lateReturns || 0, prevLate || 0),
     });
   } catch (error) {
     console.error('Dashboard stats error:', error);
@@ -35,22 +68,37 @@ export const getStats = async (req, res) => {
 
 export const getChart = async (req, res) => {
   try {
-    const [rows] = await pool.query(`
-      SELECT
-        DATE(loan_date) AS date,
-        COUNT(*) AS total_loans,
-        SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late_returns,
-        COUNT(DISTINCT book_id) AS unique_books,
-        COUNT(DISTINCT member_id) AS unique_members
-      FROM loans
-      WHERE loan_date >= DATE_SUB(NOW(), INTERVAL 60 DAY)
-      GROUP BY DATE(loan_date)
-      ORDER BY loan_date ASC
-    `);
-    const chartData = rows.map(r => ({
-      ...r,
-      date: r.date ? new Date(r.date).toISOString().split('T')[0] : null,
+    const sixtyDaysAgo = new Date();
+    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+
+    const { data: loans, error } = await supabase
+      .from('loans')
+      .select('loan_date, status, book_id, member_id')
+      .gte('loan_date', sixtyDaysAgo.toISOString().split('T')[0])
+      .order('loan_date', { ascending: true });
+
+    if (error) throw error;
+
+    const grouped = {};
+    for (const loan of loans) {
+      const date = loan.loan_date;
+      if (!grouped[date]) {
+        grouped[date] = { date, total_loans: 0, late_returns: 0, unique_books: new Set(), unique_members: new Set() };
+      }
+      grouped[date].total_loans++;
+      if (loan.status === 'late') grouped[date].late_returns++;
+      grouped[date].unique_books.add(loan.book_id);
+      grouped[date].unique_members.add(loan.member_id);
+    }
+
+    const chartData = Object.values(grouped).map(g => ({
+      date: g.date,
+      total_loans: g.total_loans,
+      late_returns: g.late_returns,
+      unique_books: g.unique_books.size,
+      unique_members: g.unique_members.size,
     }));
+
     res.json({ chartData });
   } catch (error) {
     console.error('Dashboard chart error:', error);
