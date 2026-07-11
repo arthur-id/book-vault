@@ -40,17 +40,20 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: 'Internal Server Error' });
 });
 
-const PORT = process.env.PORT || 5000;
-
-const server = app.listen(PORT, () => {
-  console.log(`Server berjalan di http://localhost:${PORT}`);
-});
-
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`Port ${PORT} sudah digunakan. Coba hentikan proses lain atau ganti PORT di .env`);
+// Only listen when run directly (not in Vercel serverless)
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 5000;
+  const server = app.listen(PORT, () => {
+    console.log(`Server berjalan di http://localhost:${PORT}`);
+  });
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${PORT} sudah digunakan. Coba hentikan proses lain atau ganti PORT di .env`);
+      process.exit(1);
+    }
+    console.error('Server error:', err);
     process.exit(1);
-  }
-  console.error('Server error:', err);
-  process.exit(1);
-});
+  });
+}
+
+export default app;
