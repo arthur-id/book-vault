@@ -65,16 +65,18 @@ export default function OnboardingBookshelf() {
     const books = [];
 
     for (let r = 0; r < nShelves; r++) {
-      const y = 0.85 * (nShelves - r) - 0.2;
-      shelves.push({ y, w: shelfW });
+      const shelfY = 0.85 * (nShelves - r) - 0.2;
+      const shelfTop = shelfY - 0.05 + 0.025;
+      shelves.push({ y: shelfY - 0.05, w: shelfW });
 
       for (let c = 0; c < perShelf; c++) {
         const idx = r * perShelf + c;
         if (idx >= SAMPLE_BOOKS.length) break;
         const x = (c - perShelf / 2) * (bookW + gap) + (bookW + gap) / 2;
         const h = 0.55 + (SAMPLE_BOOKS[idx].length % 5) * 0.02;
+        const bookY = shelfTop + h / 2 + 0.005;
         books.push({
-          position: [x, y + h / 2 + 0.03, 0],
+          position: [x, bookY, 0],
           w: bookW,
           h,
           color: COLORS[idx % COLORS.length],
@@ -100,7 +102,7 @@ export default function OnboardingBookshelf() {
       <pointLight position={[0, 3, 0]} intensity={0.2} color="#f59e0b" />
 
       {shelves.map((s, i) => (
-        <Shelf key={i} y={s.y - 0.05} w={s.w} />
+        <Shelf key={i} y={s.y} w={s.w} />
       ))}
       {books.map((b, i) => (
         <Book key={i} {...b} />

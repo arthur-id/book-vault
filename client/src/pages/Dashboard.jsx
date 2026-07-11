@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { HiOutlineBookOpen, HiOutlineUserGroup, HiOutlineCalendarDays, HiOutlineExclamationCircle } from 'react-icons/hi2';
-import { useTheme } from '../contexts/ThemeContext.jsx';
+import { HiOutlineBookOpen, HiOutlineUserGroup, HiOutlineCalendarDays, HiOutlineExclamationCircle, HiOutlineArrowRight } from 'react-icons/hi2';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api.js';
 
 const cardConfig = [
@@ -49,18 +49,22 @@ function CustomTooltip({ active, payload, label }) {
 
 export default function Dashboard() {
   const { theme } = useTheme();
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [chartData, setChartData] = useState([]);
+  const [recentLoans, setRecentLoans] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       api.get('/dashboard/stats'),
       api.get('/dashboard/chart'),
+      api.get('/loans'),
     ])
-      .then(([statsRes, chartRes]) => {
+      .then(([statsRes, chartRes, loansRes]) => {
         setStats(statsRes.data);
         setChartData(chartRes.data.chartData || []);
+        setRecentLoans((loansRes.data.loans || []).slice(0, 5));
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -125,20 +129,39 @@ export default function Dashboard() {
         <div className="brutal-card animate-slide-up" style={{ animationDelay: '0.5s' }}>
           <h3 className="font-display font-bold text-lg text-text-primary mb-4 flex items-center gap-3">
             <span className="w-2 h-2 bg-tertiary inline-block"></span>
-            LIBRARY EVENTS
+            PEMINJAMAN TERBARU
           </h3>
-          <div className="border-2 overflow-hidden" style={{ borderColor: 'var(--color-border)' }}>
-            <iframe
-              src="https://calendar.google.com/calendar/embed?src=your-calendar-id&ctz=Asia%2FJakarta&mode=month&showNav=1&showDate=1&showTabs=0"
-              style={{
-                border: 0,
-                width: '100%',
-                height: '280px',
-                filter: theme === 'dark' ? 'invert(0.88) hue-rotate(180deg)' : 'none',
-              }}
-              title="Calendar"
-            />
+          <div className="space-y-2">
+            {recentLoans.length === 0 ? (
+              <div className="flex items-center justify-center h-32 border-2 border-border">
+                <p className="font-mono text-sm text-text-muted">BELUM ADA DATA</p>
+              </div>
+            ) : recentLoans.map((loan, i) => (
+              <div key={loan.id || i} className="flex items-center justify-between p-3 border border-border hover:border-primary transition-colors">
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-sm text-text-primary truncate">
+                    <span className="text-primary font-bold">&gt;</span> {loan.book_title}
+                  </p>
+                  <p className="font-mono text-xs text-text-muted truncate">
+                    {loan.member_name} — {new Date(loan.loan_date).toLocaleDateString('id')}
+                  </p>
+                </div>
+                <span className={`font-mono text-xs px-2 py-1 border ml-3 shrink-0 ${
+                  loan.status === 'active' ? 'text-accent border-accent' :
+                  loan.status === 'late' ? 'text-secondary border-secondary' :
+                  'text-text-muted border-border'
+                }`}>
+                  {loan.status.toUpperCase()}
+                </span>
+              </div>
+            ))}
           </div>
+          <button
+            onClick={() => navigate('/loans')}
+            className="mt-4 w-full brutal-btn bg-surface text-text-primary border-border hover:border-primary hover:text-primary flex items-center justify-center gap-2"
+          >
+            Lihat Semua <HiOutlineArrowRight />
+          </button>
         </div>
       </div>
     </div>

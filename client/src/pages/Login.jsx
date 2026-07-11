@@ -1,26 +1,9 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber';
 import ThemeToggle from '../components/UI/ThemeToggle.jsx';
-
-function GeometricShape() {
-  const meshRef = useRef();
-
-  useFrame(({ clock }) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.x = clock.getElapsedTime() * 0.3;
-      meshRef.current.rotation.y = clock.getElapsedTime() * 0.5;
-    }
-  });
-
-  return (
-    <mesh ref={meshRef}>
-      <octahedronGeometry args={[1.2, 0]} />
-      <meshStandardMaterial color="#f59e0b" wireframe transparent opacity={0.2} />
-    </mesh>
-  );
-}
+import LoginBookshelf from '../components/Three/LoginBookshelf.jsx';
 
 export default function Login() {
   const { login, register } = useAuth();
@@ -63,9 +46,8 @@ export default function Login() {
 
       {/* Left - 3D */}
       <div className="hidden lg:flex w-1/2 bg-surface border-r-2 border-border items-center justify-center relative overflow-hidden">
-        <Canvas camera={{ position: [0, 0, 4], fov: 45 }}>
-          <ambientLight intensity={0.5} />
-          <GeometricShape />
+        <Canvas shadows camera={{ position: [0, 0.3, 3.5], fov: 35 }}>
+          <LoginBookshelf />
         </Canvas>
         <div className="absolute bottom-12 text-center">
           <span className="font-display font-bold text-4xl text-primary">BookVault</span>

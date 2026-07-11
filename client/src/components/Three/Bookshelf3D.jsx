@@ -1,6 +1,7 @@
 import { useMemo, useState, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Text } from '@react-three/drei';
+
 const CATEGORY_COLORS = {
   Fiction: '#f59e0b',
   Dystopian: '#ef4444',
@@ -28,7 +29,6 @@ function Book({ position, w, h, color, title, onClick }) {
 
   return (
     <group position={position}>
-      {/* Main body */}
       <mesh
         ref={ref}
         onPointerOver={() => setHover(true)}
@@ -45,7 +45,6 @@ function Book({ position, w, h, color, title, onClick }) {
           emissiveIntensity={hover ? 0.4 : 0}
         />
       </mesh>
-      {/* Spine label */}
       <Text
         position={[position[0] + w / 2 + 0.015, position[1], position[2]]}
         fontSize={0.055}
@@ -57,7 +56,6 @@ function Book({ position, w, h, color, title, onClick }) {
       >
         {title.length > 14 ? title.slice(0, 12) + '..' : title}
       </Text>
-      {/* Pages edge */}
       <mesh position={[position[0] + w / 2 + 0.005, position[1], position[2]]}>
         <boxGeometry args={[0.006, h * 0.88, BOOK_D * 0.78]} />
         <meshStandardMaterial color="#f5f0eb" roughness={0.9} />
@@ -107,17 +105,20 @@ export default function Bookshelf3D({ books = [] }) {
     const per = Math.ceil(books.length / n);
     const items = [];
     for (let r = 0; r < n; r++) {
-      const y = 0.65 * (n - r) - 0.15;
+      const shelfY = 0.65 * (n - r) - 0.15;
+      const shelfTop = shelfY - 0.025 - 0.35 + 0.025;
       for (let c = 0; c < per; c++) {
         const idx = r * per + c;
         if (idx >= books.length) break;
         const b = books[idx];
         const x = (c - per / 2) * (BOOK_W + GAP) + (BOOK_W + GAP) / 2;
+        const h = 0.45 + (b.title.length % 5) * 0.015;
         items.push({
           ...b,
-          x, y,
+          x,
+          y: shelfTop + h / 2 + 0.005,
           w: BOOK_W,
-          h: 0.45 + (b.title.length % 5) * 0.015,
+          h,
           color: CATEGORY_COLORS[b.category] || '#888',
         });
       }
@@ -135,7 +136,6 @@ export default function Bookshelf3D({ books = [] }) {
 
   return (
     <div>
-      {/* Info panel */}
       {selected && (
         <div className="mb-4 p-4 border-2" style={{ borderColor: 'var(--color-primary)' }}>
           <p className="font-mono text-sm" style={{ color: 'var(--color-text-primary)' }}>
@@ -151,7 +151,6 @@ export default function Bookshelf3D({ books = [] }) {
         </div>
       )}
 
-      {/* 3D Canvas */}
       <div className="w-full relative" style={{ height: 'clamp(300px, 50vh, 500px)' }}>
         <Canvas shadows camera={{ position: camPos, fov: 35 }}>
           <ambientLight intensity={0.6} />
