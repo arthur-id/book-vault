@@ -1,0 +1,146 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== DARK THEME (default) ===== */
+:root,
+[data-theme="dark"] {
+  --color-base: #0a0a0a;
+  --color-surface: #1a1a1a;
+  --color-card: #242424;
+  --color-primary: #f59e0b;
+  --color-secondary: #ef4444;
+  --color-tertiary: #3b82f6;
+  --color-accent: #10b981;
+  --color-text-primary: #fafafa;
+  --color-text-muted: #888888;
+  --color-border: #333333;
+
+  --shadow-brutal: 8px 8px 0px 0px #000000;
+  --shadow-brutal-sm: 4px 4px 0px 0px #000000;
+}
+
+/* ===== LIGHT THEME ===== */
+[data-theme="light"] {
+  --color-base: #f5f0eb;
+  --color-surface: #ffffff;
+  --color-card: #fafafa;
+  --color-primary: #b8860b;
+  --color-secondary: #dc2626;
+  --color-tertiary: #2563eb;
+  --color-accent: #059669;
+  --color-text-primary: #1a1a1a;
+  --color-text-muted: #6b7280;
+  --color-border: #d1d5db;
+
+  --shadow-brutal: 8px 8px 0px 0px #c0b8a8;
+  --shadow-brutal-sm: 4px 4px 0px 0px #c0b8a8;
+}
+
+/* ===== BASE STYLES ===== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'JetBrains Mono', monospace;
+  background: var(--color-base);
+  color: var(--color-text-primary);
+  overflow-x: hidden;
+  min-height: 100vh;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+input, select, textarea, button {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-base);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-surface);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border: 1px solid var(--color-base);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}
+
+/* ===== COMPONENT CLASSES ===== */
+@layer components {
+  .brutal-card {
+    @apply bg-card border-2 p-6;
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-brutal), 6px 6px 0px 2px var(--color-border);
+    transition: box-shadow 0.3s ease, transform 0.3s ease, background-color 0.3s ease;
+  }
+  .brutal-card-hover:hover {
+    box-shadow: 8px 8px 0px 0px var(--color-primary), 8px 8px 0px 2px var(--color-primary);
+    transform: translate(-2px, -2px);
+  }
+  .brutal-btn {
+    @apply font-display font-bold uppercase tracking-wider border-2 px-6 py-3;
+    box-shadow: var(--shadow-brutal-sm);
+    transition: all 0.2s ease;
+  }
+  .brutal-btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: var(--shadow-brutal);
+  }
+  .brutal-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+  .brutal-input {
+    @apply w-full bg-surface border-2 px-4 py-3 outline-none;
+    border-color: var(--color-border);
+    color: var(--color-text-primary);
+  }
+  .brutal-input::placeholder {
+    color: var(--color-text-muted);
+  }
+  .brutal-input:focus {
+    border-color: var(--color-primary);
+    box-shadow: 4px 4px 0px 0px var(--color-primary);
+    transition: box-shadow 0.2s ease;
+  }
+  .brutal-table {
+    @apply w-full border-collapse;
+  }
+  .brutal-table th {
+    @apply bg-surface border-2 px-4 py-3 text-left font-display font-bold uppercase text-sm;
+    border-color: var(--color-border);
+    color: var(--color-primary);
+  }
+  .brutal-table td {
+    border: 1px solid var(--color-border);
+    @apply px-4 py-3 text-sm;
+    transition: background-color 0.2s ease;
+  }
+  .brutal-table tr:hover td {
+    background-color: var(--color-card);
+  }
+  .morph-card {
+    transition: all 0.4s ease-in-out;
+  }
+  .morph-card:hover {
+    border-radius: 16px;
+    transform: scale(1.01) rotate(-0.3deg);
+  }
+}
