@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { Canvas } from '@react-three/fiber';
 import ThemeToggle from '../components/UI/ThemeToggle.jsx';
-import LoginBookshelf from '../components/Three/LoginBookshelf.jsx';
+import Particles from '../components/Three/Particles.jsx';
 
 export default function Login() {
   const { login, register } = useAuth();
@@ -46,8 +46,9 @@ export default function Login() {
 
       {/* Left - 3D */}
       <div className="hidden lg:flex w-1/2 bg-surface border-r-2 border-border items-center justify-center relative overflow-hidden">
-        <Canvas shadows camera={{ position: [0, 0.3, 3.5], fov: 35 }}>
-          <LoginBookshelf />
+        <Canvas camera={{ position: [0, 0, 4], fov: 60 }}>
+          <ambientLight intensity={0.5} />
+          <Particles count={80} spread={3.5} opacity={0.2} />
         </Canvas>
         <div className="absolute bottom-12 text-center">
           <span className="font-display font-bold text-4xl text-primary">BookVault</span>

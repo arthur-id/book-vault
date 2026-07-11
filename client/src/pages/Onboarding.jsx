@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
 import ThemeToggle from '../components/UI/ThemeToggle.jsx';
-import OnboardingBookshelf from '../components/Three/OnboardingBookshelf.jsx';
+import Particles from '../components/Three/Particles.jsx';
 
 export default function Onboarding() {
   return (
@@ -13,8 +13,9 @@ export default function Onboarding() {
 
       {/* Left - 3D Section */}
       <div className="relative lg:w-1/2 h-[50vh] lg:h-screen bg-surface border-b-2 lg:border-b-0 lg:border-r-2 border-border overflow-hidden">
-        <Canvas shadows camera={{ position: [0, 0.2, 3.2], fov: 40 }}>
-          <OnboardingBookshelf />
+        <Canvas camera={{ position: [0, 0, 4], fov: 60 }}>
+          <ambientLight intensity={0.5} />
+          <Particles count={100} spread={4} opacity={0.25} />
         </Canvas>
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 text-center">
           <span className="font-display font-bold text-3xl text-primary tracking-tight">BookVault</span>
