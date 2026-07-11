@@ -122,8 +122,6 @@ bookvault/
 │       └── seed.js                # Seeder database
 ├── database/
 │   └── schema.sql                 # Skema database lengkap
-├── assets/                        # Ikon & gambar (static)
-├── legacy/                        # File PHP versi lama (arsip)
 ├── .gitignore
 ├── package.json                   # Root scripts (dev, build, seed)
 └── README.md
