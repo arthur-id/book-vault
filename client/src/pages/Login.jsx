@@ -68,7 +68,7 @@ export default function Login() {
           <GeometricShape />
         </Canvas>
         <div className="absolute bottom-12 text-center">
-          <span className="font-display font-bold text-4xl text-primary">LIBRARY-N</span>
+          <span className="font-display font-bold text-4xl text-primary">BookVault</span>
           <p className="font-mono text-xs text-text-muted mt-2 uppercase tracking-widest">Sistem Manajemen Perpustakaan</p>
         </div>
       </div>
@@ -125,7 +125,7 @@ export default function Login() {
                 type="email" required value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="brutal-input"
-                placeholder="admin@library.com"
+                placeholder="nama@email.com"
               />
             </div>
 
