@@ -1,5 +1,5 @@
 {
-  "name": "library-n-server",
+  "name": "bookvault-server",
   "version": "1.0.0",
   "type": "module",
   "scripts": {

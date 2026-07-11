@@ -1,4 +1,4 @@
-# Library-N
+# BookVault
 
 **Sistem Manajemen Perpustakaan Modern** — React 19 + Express + MySQL + Three.js
 
@@ -46,7 +46,7 @@ Database       MySQL (InnoDB, utf8mb4)
 
 ```bash
 git clone <repo-url>
-cd library-n
+cd bookvault
 
 # Install semua dependencies
 npm install                 # root (concurrently)
@@ -102,7 +102,7 @@ npm run dev
 ## 📁 Struktur Project
 
 ```
-library-n/
+bookvault/
 ├── client/                        # React SPA (Vite + Tailwind)
 │   └── src/
 │       ├── components/

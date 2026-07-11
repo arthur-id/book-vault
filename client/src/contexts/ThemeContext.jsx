@@ -4,12 +4,12 @@ const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('library-n-theme') || 'dark';
+    return localStorage.getItem('bookvault-theme') || 'dark';
   });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('library-n-theme', theme);
+    localStorage.setItem('bookvault-theme', theme);
   }, [theme]);
 
   const toggleTheme = useCallback(() => {

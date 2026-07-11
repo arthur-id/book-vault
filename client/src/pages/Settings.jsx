@@ -46,7 +46,7 @@ export default function Settings() {
         </h3>
         <div className="space-y-3">
           {[
-            ['Aplikasi', 'Library-N v2.0'],
+            ['Aplikasi', 'BookVault v2.0'],
             ['Frontend', 'React + Vite + Tailwind'],
             ['Backend', 'Node.js + Express'],
             ['Database', 'MySQL'],

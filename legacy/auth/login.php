@@ -60,7 +60,7 @@ $conn->close();
 <body>
 <div class="half left">
     <img src="../assets/images/login-removebg-preview 1.png" alt="">
-    <h1>Library-N</h1>
+    <h1>BookVault</h1>
 </div>
 <div class="half right">
     <h1>Log in</h1>
